@@ -1,1 +1,192 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Supermarket Stock Count</title>
+
+  <script src="https://unpkg.com/@zxing/browser@0.1.5/umd/index.min.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 440px;
+      margin: 30px auto;
+      padding: 20px;
+      background: #f4f6f8;
+      color: #222;
+    }
+    h1 { text-align: center; }
+    label {
+      display: block;
+      margin-top: 22px;
+      font-weight: bold;
+    }
+    input {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 15px;
+      margin-top: 8px;
+      font-size: 20px;
+      border: 1px solid #ccc;
+      border-radius: 9px;
+      background: white;
+    }
+    button {
+      width: 100%;
+      padding: 16px;
+      margin-top: 15px;
+      font-size: 18px;
+      font-weight: bold;
+      border: 0;
+      border-radius: 9px;
+      color: white;
+      background: #16834a;
+    }
+    button.secondary { background: #315b88; }
+    button:disabled { opacity: .5; }
+    video {
+      display: none;
+      width: 100%;
+      margin-top: 15px;
+      border-radius: 10px;
+      background: black;
+    }
+    #message {
+      margin-top: 18px;
+      text-align: center;
+      font-weight: bold;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>SUPERMARKET</h1>
+  <h2 style="text-align:center">STOCK COUNT</h2>
+
+  <label>Item ID</label>
+  <input id="itemId" type="text"
+         placeholder="Scan barcode"
+         inputmode="numeric"
+         autocomplete="off">
+
+  <button id="scanButton" onclick="startScanner()">
+    SCAN BARCODE
+  </button>
+
+  <video id="video" playsinline></video>
+
+  <label>Total Stock Available</label>
+  <input id="quantity" type="number"
+         min="0" step="1"
+         placeholder="Enter quantity">
+
+  <button id="submitButton" onclick="submitCount()">
+    SUBMIT
+  </button>
+
+  <button class="secondary" onclick="newCount()">
+    NEW COUNT
+  </button>
+
+  <div id="message"></div>
+
+<script>
+  // Replace this with your deployed Apps Script URL.
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbytlRsoWy0baA8iElSiL-yXTC8a2ApRWiLgqu1C4jHVziJO6-wNRpMO-xoKAXuC7cqtHQ/exec";
+
+  let codeReader;
+  let controls;
+
+  async function startScanner() {
+    const message = document.getElementById("message");
+    const video = document.getElementById("video");
+
+    try {
+      if (!window.ZXingBrowser) {
+        throw new Error("Scanner library did not load. Refresh the page.");
+      }
+
+      if (!navigator.mediaDevices ||
+          !navigator.mediaDevices.getUserMedia) {
+        throw new Error("Camera requires HTTPS and browser permission.");
+      }
+
+      codeReader = new ZXingBrowser.BrowserMultiFormatReader();
+      video.style.display = "block";
+      message.textContent = "Opening camera...";
+
+      controls = await codeReader.decodeFromVideoDevice(
+        undefined,
+        video,
+        (result, error, scanControls) => {
+          if (result) {
+            document.getElementById("itemId").value =
+              result.getText();
+
+            message.textContent = "Barcode scanned!";
+            scanControls.stop();
+            video.style.display = "none";
+          }
+        }
+      );
+
+    } catch (error) {
+      message.textContent = "Camera error: " + error.message;
+      video.style.display = "none";
+    }
+  }
+
+  async function submitCount() {
+    const itemId = document.getElementById("itemId").value.trim();
+    const quantityText = document.getElementById("quantity").value;
+    const quantity = Number(quantityText);
+    const message = document.getElementById("message");
+    const button = document.getElementById("submitButton");
+
+    if (!itemId || quantityText === "" ||
+        !Number.isInteger(quantity) || quantity < 0) {
+      message.textContent = "Enter a barcode and a valid quantity.";
+      return;
+    }
+
+    if (SCRIPT_URL.includes("PASTE_YOUR")) {
+      message.textContent = "Please configure the Apps Script URL.";
+      return;
+    }
+
+    button.disabled = true;
+    message.textContent = "Submitting...";
+
+    try {
+      await fetch(SCRIPT_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: {
+          "Content-Type": "text/plain;charset=utf-8"
+        },
+        body: JSON.stringify({
+          itemId: itemId,
+          totalStockAvailable: quantity
+        })
+      });
+
+      message.textContent =
+        "Submission sent. Please verify it in your Google Sheet.";
+
+    } catch (error) {
+      message.textContent = "Could not send. Please try again.";
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function newCount() {
+    document.getElementById("itemId").value = "";
+    document.getElementById("quantity").value = "";
+    document.getElementById("message").textContent = "";
+  }
+</script>
+</body>
+</html>
