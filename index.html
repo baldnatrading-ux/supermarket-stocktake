@@ -64,10 +64,13 @@
   <h2 style="text-align:center">STOCK COUNT</h2>
 
   <label>Item ID</label>
-  <input id="itemId" type="text"
-         placeholder="Scan barcode"
-         inputmode="numeric"
-         autocomplete="off">
+ <input id="quantity"
+       type="text"
+       inputmode="numeric"
+       pattern="[0-9]*"
+       min="0"
+       placeholder="Enter quantity"
+       autocomplete="off">
 
   <button id="scanButton" onclick="startScanner()">
     SCAN BARCODE
