@@ -4,7 +4,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-<script src="https://unpkg.com/@zxing/browser@0.2.1/umd/zxing-browser.min.js"></script>
+
+  <script src="https://unpkg.com/@zxing/browser@0.2.1/umd/zxing-browser.min.js"></script>
 
   <style>
     body {
@@ -15,7 +16,7 @@
       background: #f4f6f8;
       color: #222;
     }
-    h1 { text-align: center; }
+    h1, h2 { text-align: center; }
     label {
       display: block;
       margin-top: 22px;
@@ -61,15 +62,13 @@
 
 <body>
   <h1>SUPERMARKET</h1>
-  <h2 style="text-align:center">STOCK COUNT</h2>
+  <h2>STOCK COUNT</h2>
 
   <label>Item ID</label>
-<input id="quantity"
-       type="text"
-       inputmode="tel"
-       pattern="[0-9]*"
-       placeholder="Enter quantity"
-       autocomplete="off">
+  <input id="itemId" type="text"
+         placeholder="Scan barcode"
+         inputmode="none"
+         autocomplete="off">
 
   <button id="scanButton" onclick="startScanner()">
     SCAN BARCODE
@@ -78,9 +77,11 @@
   <video id="video" playsinline></video>
 
   <label>Total Stock Available</label>
-  <input id="quantity" type="number"
-         min="0" step="1"
-         placeholder="Enter quantity">
+  <input id="quantity" type="text"
+         inputmode="tel"
+         pattern="[0-9]*"
+         placeholder="Enter quantity"
+         autocomplete="off">
 
   <button id="submitButton" onclick="submitCount()">
     SUBMIT
@@ -97,6 +98,7 @@
 
   let codeReader;
   let controls;
+  let scanFinished = false;
 
   async function startScanner() {
     const message = document.getElementById("message");
@@ -104,15 +106,17 @@
 
     try {
       if (!window.ZXingBrowser) {
-        throw new Error("Scanner library did not load. Refresh the page.");
+        throw new Error("Scanner library did not load.");
       }
 
       if (!navigator.mediaDevices ||
           !navigator.mediaDevices.getUserMedia) {
-        throw new Error("Camera requires HTTPS and browser permission.");
+        throw new Error("Camera requires HTTPS.");
       }
 
+      scanFinished = false;
       codeReader = new ZXingBrowser.BrowserMultiFormatReader();
+
       video.style.display = "block";
       message.textContent = "Opening camera...";
 
@@ -120,12 +124,22 @@
         undefined,
         video,
         (result, error, scanControls) => {
-          if (result) {
+          if (result && !scanFinished) {
+            scanFinished = true;
+
             document.getElementById("itemId").value =
               result.getText();
 
             message.textContent = "Barcode scanned!";
+
             scanControls.stop();
+
+            if (video.srcObject) {
+              video.srcObject.getTracks().forEach(track => track.stop());
+              video.srcObject = null;
+            }
+
+            video.pause();
             video.style.display = "none";
           }
         }
@@ -145,13 +159,9 @@
     const button = document.getElementById("submitButton");
 
     if (!itemId || quantityText === "" ||
+        !/^\d+$/.test(quantityText) ||
         !Number.isInteger(quantity) || quantity < 0) {
       message.textContent = "Enter a barcode and a valid quantity.";
-      return;
-    }
-
-    if (SCRIPT_URL.includes("PASTE_YOUR")) {
-      message.textContent = "Please configure the Apps Script URL.";
       return;
     }
 
